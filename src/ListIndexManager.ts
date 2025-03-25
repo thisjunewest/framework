@@ -1,6 +1,6 @@
 import { Unrender } from './util';
 import IndexRange from './IndexRange';
-import { PropertyValue, InputPropertyValue } from './value';
+import { PropertyValue, InputPropertyValue } from './Value';
 
 /**
  * Metadata for a list item:
@@ -62,7 +62,6 @@ export default class ListIndexManager {
 
   /** Updates the property of all values after mutation */
   updateValues() {
-    // TODO: Can this optimised?
     for (let index = 0; index < this.list.length; index++) {
       this.list[index]!.value.setProperty(index);
     }

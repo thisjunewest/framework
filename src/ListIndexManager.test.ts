@@ -1,9 +1,7 @@
 import { describe, test } from 'vitest'
 import assert from 'assert';
-import sinon from 'sinon';
-import assertStub from 'sinon-assert-stub';
 
-import { InputValue } from './value';
+import { InputValue } from './Value';
 import IndexRange from './IndexRange';
 
 import ListIndexManager from './ListIndexManager';

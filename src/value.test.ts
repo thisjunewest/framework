@@ -3,7 +3,7 @@ import assert from 'assert';
 import sinon from 'sinon';
 import assertStub from 'sinon-assert-stub';
 
-import { InputValue, Value, InputPropertyValue } from './value';
+import Value, { ComparableValue, InputValue, InputPropertyValue } from './Value';
 import { TargetedEvent } from './util';
 
 describe('Value', () => {
@@ -48,6 +48,23 @@ describe('Value', () => {
     value.computed((value: string) => value.toLowerCase());
 
     assertStub.notCalled(deriveListener);
+  });
+});
+
+describe('ComparableValue', () => {
+  test('Gets a PropertyValue from a ComparableValue', () => {
+    const value = new ComparableValue({ foo: 'bar' });
+    const innerValue = value.get('foo');
+
+    assert.strictEqual(innerValue.extract(), 'bar');
+  });
+
+  test('Removes PropertyValue from a ComparableValue', () => {
+    const value = new ComparableValue({ foo: 'bar' });
+    const innerValue = value.get('foo');
+    value.removePropertyValue(innerValue);
+
+    assert.deepStrictEqual(innerValue.derivedValues, new Set());
   });
 });
 
@@ -483,5 +500,118 @@ describe('InputValue', () => {
     const innerValue = computedValue.get('foo');
 
     assert.strictEqual(innerValue.extract(), 'BAR');
+  });
+
+  describe('sorted', () => {
+    test("Gets an InputArrayViewValue from an InputValue", () => {
+      const value = new InputValue(['foo', 'bar', 'zim', 'gir']);
+      const arrayView = value.sorted((a, b) => a.localeCompare(b));
+
+      assert.deepStrictEqual(arrayView.extract(), ['bar', 'foo', 'gir', 'zim']);
+    });
+
+    test("Throws an error if InputValue does not contain an array", () => {
+      const value = new InputValue({ foo: 'bar'});
+
+      assert.throws(() => {
+        value.sorted();
+      }, new Error('sorted() can only be called on an InputValue which contains an array'));
+    });
+
+    test("Gets an InputPropertyValue from a InputArrayViewValue", () => {
+      const value = new InputValue(['foo', 'bar', 'zim', 'gir']);
+      const arrayView = value.sorted((a, b) => a.localeCompare(b));
+
+      assert.deepStrictEqual(arrayView.extract(), ['bar', 'foo', 'gir', 'zim']);
+
+      const item0 = arrayView.get(0);
+      const item1 = arrayView.get(1);
+      const item2 = arrayView.get(2);
+      const item3 = arrayView.get(3);
+
+      assert.deepStrictEqual(item0.extract(), 'bar');
+      assert.deepStrictEqual(item1.extract(), 'foo');
+      assert.deepStrictEqual(item2.extract(), 'gir');
+      assert.deepStrictEqual(item3.extract(), 'zim');
+    });
+
+    test("Updates InputArrayViewValue when an InputValue changes", () => {
+      const value = new InputValue(['foo', 'bar']);
+      const arrayView = value.sorted((a, b) => a.localeCompare(b));
+
+      assert.deepStrictEqual(arrayView.extract(), ['bar', 'foo']);
+
+      value.change(['zim', 'gir']);
+
+      assert.deepStrictEqual(arrayView.extract(), ['gir', 'zim']);
+    });
+
+    test("Updates InputValue when an InputArrayViewValue InputPropertyValue changes", () => {
+      const value = new InputValue(['foo', 'bar']);
+      const arrayView = value.sorted((a, b) => a.localeCompare(b));
+
+      assert.deepStrictEqual(arrayView.extract(), ['bar', 'foo']);
+
+      const item = arrayView.get(0);
+      item.change('zim');
+
+      assert.deepStrictEqual(value.extract(), ['foo', 'zim']);
+      assert.deepStrictEqual(arrayView.extract(), ['foo', 'zim']);
+    });
+
+    test("Updates InputPropertyValue of InputArrayViewValue when an InputValue changes", () => {
+      const value = new InputValue(['foo', 'bar']);
+      const arrayView = value.sorted((a, b) => a.localeCompare(b));
+
+      assert.deepStrictEqual(arrayView.extract(), ['bar', 'foo']);
+
+      const item = arrayView.get(0);
+
+      value.change(['zim', 'gir']);
+
+      assert.deepStrictEqual(item.extract(), 'gir');
+    });
+
+    test("Does not update removed InputPropertyValue when an InputValue changes", () => {
+      const value = new InputValue(['foo', 'bar']);
+      const arrayView = value.sorted((a, b) => a.localeCompare(b));
+
+      assert.deepStrictEqual(arrayView.extract(), ['bar', 'foo']);
+
+      const item = arrayView.get(0);
+      arrayView.removePropertyValue(item);
+
+      value.change(['zim', 'gir']);
+
+      assert.deepStrictEqual(item.extract(), 'bar');
+    });
+  });
+
+  test('Gets a PropertyValue of a ComputedValue', () => {
+    const value = new InputValue({ foo: 'bar' });
+    const computed = value.computed((value) => value);
+    const propertyValue = computed.get('foo');
+
+    assert.strictEqual(propertyValue.extract(), 'bar');
+  });
+
+  test('Updates a PropertyValue of a ComputedValue', () => {
+    const value = new InputValue({ foo: 'bar' });
+    const computed = value.computed((value) => value);
+    const propertyValue = computed.get('foo');
+
+    value.change({ foo: 'zim' });
+
+    assert.strictEqual(propertyValue.extract(), 'zim');
+  });
+
+  test('Sets the property for a PropertyValue of a ComputedValue', () => {
+    const value = new InputValue({ foo: 'bar', zim: 'gir' });
+    const computed = value.computed((value) => value);
+    const propertyValue = computed.get('zim');
+
+    propertyValue.setProperty('zim');
+
+    assert.strictEqual(propertyValue.extract(), 'gir');
   });
 });

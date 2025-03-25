@@ -1,7 +1,6 @@
 import { ComponentChildren, CreateState } from './jsx';
-import { Value } from './value';
-import DeriveValueListener from './DeriveValueListener';
-import { renderElement, Condition, List, StateWatcher } from './framework';
+import Value from './Value';
+import renderElement, { Condition, List } from './renderElement';
 
 function ErrorMessage({ message }: { message: Value<string> }) {
   return <div>Error! {message}</div>;
@@ -115,11 +114,12 @@ export function Component({}, createState: CreateState) {
         else={() => <div>Enter a query</div>}
       />
       <List data={listSorted} itemKey={'id'} each={(item) => {
+        const name = item.get('name');
         const count = item.get('count');
         return <>
-          <h4>Number: {item.get('name')}</h4>
-          <p>{count} <button events={{ click: () => count.change(count.extract() + 1)}}>Increment {item.get('name')}</button></p>
-          <span>{item.get('name')}: <input type="number" value={count} events={{ change: count.bind('value', Number)}}/></span>
+          <h4>Number: {name}</h4>
+          <p>{count} <button events={{ click: () => count.change(count.extract() + 1)}}>Increment {name}</button></p>
+          <span>{name}: <input type="number" value={count} events={{ change: count.bind('value', Number)}}/></span>
         </>;
       }} />
       <div><cite>fin.</cite></div>
@@ -127,6 +127,4 @@ export function Component({}, createState: CreateState) {
   );
 }
 
-const listener = new DeriveValueListener([]);
-(document as any).listener = listener;
-renderElement(<Component/>, document.body, new StateWatcher(), undefined, listener);
+renderElement(<Component/>, document.body);

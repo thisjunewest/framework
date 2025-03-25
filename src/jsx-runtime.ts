@@ -1,5 +1,6 @@
 import { JSX  } from './jsx';
-import { createElementNode, Fragment } from './framework';
+import createElementNode from './createElementNode';
+import { Fragment } from './renderElement';
 
 export {
 	createElementNode as jsx,

@@ -1,7 +1,6 @@
-import { isPrimitive, childrenToArray, primitiveToString, Unrender } from './util';
+import { insertAtIndex, isPrimitive, primitiveToString, permuteValues, Unrender } from './util';
 import { Component, ElementNode, ComponentChild, ChildrenNodeProps, Primitive } from './jsx';
-import {
-  Value,
+import Value, {
   AnyValue,
   InputValue,
   InputPropertyValue,
@@ -10,28 +9,17 @@ import {
   IsEqual,
   ComputedValue,
   InputArrayViewValue,
-} from './value';
+} from './Value';
+import mapProperty from './mapProperty';
 import DeriveValueListener from './DeriveValueListener';
 import IndexRange from './IndexRange';
 import ListIndexManager from './ListIndexManager';
+import StateWatcher from './StateWatcher';
 import diffList, { ACTIONS } from './diffList';
+
 
 export function Fragment(props: ChildrenNodeProps) {
   return props.children;
-}
-
-export function createState<Type>(value: Type) {
-  return new InputValue<Type>(value);
-}
-
-export function createElementNode<Props extends ChildrenNodeProps>(
-  type: string | Component<Props>,
-  maybeProps: Props | null,
-  key: any,
-): ElementNode<Props> {
-  const props = (maybeProps ? maybeProps : {}) as Props;
-  const maybeKey = key === undefined ? {} : { key };
-  return { type, props: { ...props, ...maybeKey, children: childrenToArray(props.children) } };
 }
 
 interface ConditionProps {
@@ -83,61 +71,7 @@ export function List<Type>(props: ListProps<Type>): ListReturn<Type> {
   } as ListReturn<Type>;
 }
 
-export function permuteValues(inputs: Value<any>[], values: Value<any>[] = []) {
-  values = values.concat(inputs);
-  for (const input of inputs) {
-    values = permuteValues(Array.from(input.derivedValues), values);
-  }
-  return values;
-}
-
-/** Inserts an element at the specified index in a parent element */
-export function insertAtIndex(parent: HTMLElement, index: number, element: HTMLElement | Text) {
-  if (index >= parent.childNodes.length) {
-    parent.appendChild(element);
-  } else {
-    parent.insertBefore(element, parent.childNodes[index] as Element);
-  }
-}
-
-/** Wrapper for createState helper to track inputs */
-export class StateWatcher {
-  inputs: InputValue<any>[] = [];
-
-  createState = <Type>(value: Type) => {
-    const input = new InputValue(value);
-    this.inputs.push(input);
-    return input;
-  }
-
-  extract() {
-    const inputs = this.inputs;
-    this.inputs = [];
-    return inputs;
-  }
-}
-
-/** Maps a property value before applying to the DOM */
-function mapProperty(name: string, value: any) {
-  // Data attributes are set without modification
-  if (name.startsWith('data-')) {
-    return value;
-  }
-
-  if (typeof value === 'boolean') {
-    // Aria booleans are set with string values
-    if (name.startsWith('aria-')) {
-      return value ? 'true' : 'false';
-    }
-
-    // Conventional booleans are set with empty string or unset
-    return value ? '' : undefined;
-  }
-
-  return value === undefined ? undefined : value;
-}
-
-export function renderElement(
+export default function renderElement(
   element: ComponentChild,
   parentElement: HTMLElement,
   stateWatcher = new StateWatcher(),

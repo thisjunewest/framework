@@ -1,10 +1,10 @@
+/** Represents a range of indexes, possibly part of a chain */
 export default class IndexRange {
-    type: any;
     startIndex = 0;
     count = 0;
     child?: IndexRange;
 
-    /** Gets current index of the IndexRange */
+    /** Gets next index after this IndexRange */
     nextIndex(): number {
         return this.startIndex + this.count;
     }

@@ -1,5 +1,8 @@
 import { Primitive, ComponentChildren, ComponentChild } from './jsx';
-import { Value } from './value';
+import Value from './Value';
+
+/** Interface for Unrender function */
+export type Unrender = () => void;
 
 /** Omits all methods from an object type */
 export type OmitMethods<Type> = {
@@ -61,17 +64,34 @@ export function createEnumNumeric<const T extends readonly string[]>(arr: T): Ex
   return Object.fromEntries(arr.map((value, index) => [value, index])) as Expand<InvertTuple<T>>;
 }
 
-/** Returns a list sorted by a function and also a list of indexes */
+/** Returns a list sorted by a function and also a list of index mappings */
 export function sortWithIndexes<Type>(list: Type[], sort?: (a: Type, b: Type) => number): [Type[], number[]] {
   const listPairs = list.map<[Type, number]>((item, i) => [item, i]);
   listPairs.sort(sort ? (a, b) => sort(a[0], b[0]) : undefined);
   const sorted: Type[] = [];
   const indexes: number[] = [];
+  let newIndex = 0;
   for (const [item, index] of listPairs) {
     sorted.push(item);
-    indexes.push(index);
+    indexes[index] = newIndex++;
   }
   return [sorted, indexes];
 }
 
-export type Unrender = () => void;
+/** Combines Values with input Values and permutes all descendents of input Values */
+export function permuteValues(inputs: Value<any>[], values: Value<any>[] = []) {
+  values = values.concat(inputs);
+  for (const input of inputs) {
+    values = permuteValues(Array.from(input.derivedValues), values);
+  }
+  return values;
+}
+
+/** Inserts an element at the specified index in a parent element */
+export function insertAtIndex(parent: HTMLElement, index: number, element: HTMLElement | Text) {
+  if (index >= parent.childNodes.length) {
+    parent.appendChild(element);
+  } else {
+    parent.insertBefore(element, parent.childNodes[index] as Element);
+  }
+}

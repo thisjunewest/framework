@@ -5,12 +5,13 @@ export interface IsEqual<Type> {
   (prev: Type, next: Type): boolean;
 }
 
-type ChangeFunction<Type> = (value: Type) => Type;
-type ChangeValue<Type> = (Type extends Function ? ChangeFunction<Type> : Type) | ChangeFunction<Type>;
+/** Value or function returning a Value for Value changes */
+type ChangeValue<Type> = (Type extends Function ? (value: Type) => Type : Type) | ((value: Type) => Type);
 
 /** Extracts Type from Value<Type> */
 export type ExtractValue<Type> = Type extends Value<infer X> ? X : never;
 
+/** Sort comparison function */
 export type SortCompare<Type> = Type extends Array<infer Item> ? (a: Item, b: Item) => number : never;
 
 /** Extracts each Type from a tuple of Value<Type> */
@@ -21,15 +22,15 @@ type ExtractValues<Type extends Value<unknown>[]> = {
 /** Value which is derived from another Value */
 export type DerivedValue<Type> = (
   ComputedValue<Type> |
+  InputArrayViewValue<Type> |
   InputPropertyValue<Type, any, any> |
-  PropertyValue<Type, any, any> |
-  InputArrayViewValue<Type>
+  PropertyValue<Type, any, any>
 );
 
 export type AnyValue<Type> = Value<Type> | InputValue<Type>;
 
 /** A signal based wrapper for values */
-export class Value<Type> {
+export default class Value<Type> {
   protected value: Type;
 
   /** Values which use this Value in their computation */
@@ -162,6 +163,10 @@ export class InputValue<Type> extends ComparableValue<Type> {
     }
   }
 
+  setElement(property: keyof Type, value: Type[typeof property]) {
+    this.value[property] = value;
+  }
+
   /** Returns a new InputPropertyValue for this Value */
   get<Key extends keyof Type>(property: Key, isEqual?: IsEqual<Type[Key]>): InputPropertyValue<Type[Key], Type, Key> {
     return new InputPropertyValue(this, property, isEqual);
@@ -231,7 +236,7 @@ export class InputPropertyValue<Type extends ParentType[Key], ParentType, Key ex
     if (this.isEqual(this.value, computedValue)) return;
 
     this.value = computedValue;
-    this.parent.extract()[this.property] = this.value;
+    this.parent.setElement(this.property, this.value)
     this.propagateChange();
     this.updatePropertyValues();
   }
@@ -279,7 +284,7 @@ export class ComputedValue<Type> extends ComparableValue<Type> {
 
 export class PropertyValue<Type extends ParentType[Key], ParentType, Key extends keyof ParentType> extends ComparableValue<Type> {
   parent: ComparableValue<ParentType>;
-  property: Key;
+  property: keyof ParentType;
 
   constructor(
     parent: ComparableValue<ParentType>,
@@ -292,7 +297,7 @@ export class PropertyValue<Type extends ParentType[Key], ParentType, Key extends
     this.parent.addDerivedValue(this);
   }
 
-  setProperty(property: Key) {
+  setProperty(property: keyof ParentType) {
     this.property = property;
     this.update();
   }
@@ -307,7 +312,7 @@ export class PropertyValue<Type extends ParentType[Key], ParentType, Key extends
   }
 }
 
-
+// TODO: Support filtered InputArrayViewValue
 export class InputArrayViewValue<Item> extends Value<Item[]> {
   list: InputValue<Item[]>;
   indexes: number[];
@@ -329,9 +334,16 @@ export class InputArrayViewValue<Item> extends Value<Item[]> {
   }
 
   propagateChange() {
+    // TODO: Lookup item and map to original index
     this.list.propagateChange();
     this.callUpdateListeners();
     this.updateDerivedValues();
+  }
+
+  setElement(property: number, value: Item) {
+    const mappedProperty = this.indexes[property];
+    this.list.setElement(mappedProperty as keyof Item[], value);
+    this.value[property] = value;
   }
 
   addPropertyValue(value: InputPropertyValue<any, any, any>) {
@@ -344,9 +356,6 @@ export class InputArrayViewValue<Item> extends Value<Item[]> {
 
   /** Returns a new InputPropertyValue for this Value */
   get<Key extends keyof Item[]>(property: Key, isEqual?: IsEqual<Item[][Key]>): InputPropertyValue<Item[][Key], Item[], Key> {
-    if (typeof property === 'number') {
-      property = this.indexes[property] as Key;
-    }
     return new InputPropertyValue(this as any, property, isEqual);
   }
 }

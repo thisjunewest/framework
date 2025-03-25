@@ -1,5 +1,6 @@
-import { Value, DerivedValue } from './value';
+import Value, { DerivedValue } from './Value';
 
+/** Manages derived Values in Components */
 export default class DeriveValueListener {
   children: Set<DeriveValueListener> = new Set();
   derived: Map<Value<any>, Value<any>> = new Map();
