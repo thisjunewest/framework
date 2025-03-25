@@ -21,7 +21,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
-      exclude: ['build/**'],
+      exclude: ['build/**', 'src/jsx-dev-runtime.ts', 'src/jsx-runtime.ts', 'src/**/*.d.ts'],
     },
   },
 });
