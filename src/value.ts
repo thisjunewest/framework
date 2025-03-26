@@ -22,6 +22,7 @@ type ExtractValues<Type extends Value<unknown>[]> = {
 /** Value which is derived from another Value */
 export type DerivedValue<Type> = (
   ComputedValue<Type> |
+  DebouncedValue<Type> |
   InputArrayViewValue<Type> |
   InputPropertyValue<Type, any, any> |
   PropertyValue<Type, any, any>
@@ -132,6 +133,12 @@ export class ComparableValue<Type> extends Value<Type> {
   /** Returns a new PropertyValue for a property of this value */
   get<Key extends keyof Type>(path: Key) {
     return new PropertyValue(this, path)
+  }
+
+  debounce(delay: number, immediateUpdate = true, isEqual?: IsEqual<Type>): DebouncedValue<Type> {
+    const value = new DebouncedValue(this, delay, immediateUpdate, isEqual);
+    this.addDerivedValue(value);
+    return value;
   }
 }
 
@@ -281,6 +288,54 @@ export class ComputedValue<Type> extends ComparableValue<Type> {
     this.updateDerivedValues();
   }
 }
+
+export class DebouncedValue<Type> extends ComparableValue<Type> {
+  source: Value<Type>;
+  timer: number | NodeJS.Timeout | undefined;
+  immediateUpdate: boolean;
+  delay: number;
+
+  constructor(
+    source: Value<Type>,
+    delay: number,
+    immediateUpdate = true,
+    isEqual: IsEqual<Type> = strictEquals,
+  ) {
+    super(source.extract(), isEqual);
+    this.source = source;
+    this.delay = delay;
+    this.immediateUpdate = immediateUpdate;
+  }
+
+  performUpdate(value: Type) {
+    this.value = value;
+    this.callUpdateListeners();
+    this.updateDerivedValues();
+  }
+
+  update() {
+    const value = this.source.extract();
+    if (this.isEqual(this.value, value)) return;
+
+    if (this.timer === undefined && this.immediateUpdate) {
+      console.log('immediate update');
+      this.performUpdate(value);
+      this.timer = setTimeout(() => {
+        this.timer = undefined;
+      }, this.delay);
+      return;
+    }
+
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      console.log('debounced update');
+      this.performUpdate(value);
+      this.timer = undefined;
+    }, this.delay);
+  }
+}
+
+
 
 export class PropertyValue<Type extends ParentType[Key], ParentType, Key extends keyof ParentType> extends ComparableValue<Type> {
   parent: ComparableValue<ParentType>;

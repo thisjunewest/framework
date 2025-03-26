@@ -30,6 +30,8 @@ export function Component({}, createState: CreateState) {
   const date = createState(new Date());
   const isReversed = createState(false);
 
+  const searchDebounced = search.debounce(300, false);
+
   const store = createState({
     list: [{ name: 'a', count: 2 }, { name: 'b', count: 2 }, { name: 'c', count: 2 }],
     bar: { zim: 'x' },
@@ -37,7 +39,7 @@ export function Component({}, createState: CreateState) {
   const list = store.get('list')
   const listSorted = list.sorted((a, b) => b.count - a.count);
 
-  const results = Value.computed([search, count], (search, count) =>
+  const results = Value.computed([searchDebounced, count], (search, count) =>
     ({ success: true, data: Array(Math.max(0, count)).fill(undefined).map((_, index) => ({ id: index, name: search })) })
   );
 
@@ -78,7 +80,7 @@ export function Component({}, createState: CreateState) {
         </form>
       </>
       <p>{date.computed((date) => date.toString())}</p>
-      <NestedComponent key={"0"} query={search} />
+      <NestedComponent key={"0"} query={searchDebounced} />
 
       <Condition
         if={search.get('length')}
