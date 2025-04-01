@@ -118,10 +118,15 @@ export function Component({}, createState: CreateState) {
       <List data={listSorted} itemKey={'id'} each={(item) => {
         const name = item.get('name');
         const count = item.get('count');
+        const list = count.computed((count) => Array(Math.max(count, 0)).fill(undefined).map((_, index) => index));
         return <>
           <h4>Number: {name}</h4>
-          <p>{count} <button events={{ click: () => count.change(count.extract() + 1)}}>Increment {name}</button></p>
-          <span>{name}: <input type="number" value={count} events={{ change: count.bind('value', Number)}}/></span>
+          <p>
+            <button events={{ click: () => count.change(count.extract() + 1)}}>Increment {name}</button>
+            <button events={{ click: () => count.change(count.extract() - 1)}}>Decrement {name}</button>
+          </p>
+          <div>{name}: <input type="number" value={count} events={{ change: count.bind('value', Number)}}/></div>
+          <List data={list} itemKey={'id'} each={(item) => <span>{item.computed((i) => i + 1)} </span>} />
         </>;
       }} />
       <div><cite>fin.</cite></div>

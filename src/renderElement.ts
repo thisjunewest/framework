@@ -142,14 +142,14 @@ function renderFragment(
   derivedListener?: DeriveValueListener,
 ): [Unrender, IndexRange] {
   const unrenders: Unrender[] = [];
-  let nextChildIndex = inputRange;
+  let currentRange = inputRange;
   for (const child of element.props.children) {
-    const [unrender, inputRange] = renderElement(child, parentElement, stateWatcher, nextChildIndex, derivedListener);
+    const [unrender, inputRange] = renderElement(child, parentElement, stateWatcher, currentRange, derivedListener);
     if (unrender) unrenders.push(unrender);
-    nextChildIndex = inputRange;
+    currentRange = inputRange;
   }
 
-  return [() => { for (const unrender of unrenders) unrender(); }, nextChildIndex];
+  return [() => { for (const unrender of unrenders) unrender(); }, currentRange];
 }
 
 function renderHtmlElement(
@@ -278,15 +278,15 @@ function renderList(
         const index = action[1];
         const value = component.props.data.get(index);
 
-        const itemRange = listManager.getRange(index - 1).createChild();
+        const inputRange = listManager.getOutputRange(index - 1).createChild();
         const childComponent: ElementNode<{}> = {
           type: function ListItem() { return component.props.each(value as any); },
           props: { children: [] },
         };
-        const [unrender, renderedRange] = renderElement(childComponent, parentElement, stateWatcher, itemRange, derivedListener);
+        const [unrender, outputRange] = renderElement(childComponent, parentElement, stateWatcher, inputRange, derivedListener);
 
-        listManager.addToList(index, { unrender, value, range: renderedRange });
-        itemRange.updateChildren();
+        listManager.addToList(index, { unrender, value, inputRange, outputRange });
+        outputRange.updateChildren();
       }
 
       if (action[0] === ACTIONS.move) {
@@ -294,23 +294,26 @@ function renderList(
         const newIndex = action[2];
 
         const metadata = listManager.list[currentIndex]!;
-        const sourceRange = listManager.getRange(currentIndex);
-        let destinationIndex = listManager.getRange(newIndex).startIndex;
+        const sourceStartIndex = listManager.getInputRange(currentIndex).startIndex;
+        const sourceNextIndex = listManager.getOutputRange(currentIndex).nextIndex();
 
         if (currentIndex > newIndex) {
-          for (let i = sourceRange.startIndex; i < sourceRange.nextIndex(); i++) {
-              insertAtIndex(parentElement, destinationIndex++, parentElement.childNodes[i]! as HTMLElement | Text);
+          let destinationIndex = listManager.getInputRange(newIndex).startIndex;
+          for (let i = sourceStartIndex; i < sourceNextIndex; i++) {
+            insertAtIndex(parentElement, destinationIndex++, parentElement.childNodes[i]! as HTMLElement | Text);
           }
         }
         else {
-          for (let i = sourceRange.nextIndex() - 1; i >= sourceRange.startIndex; i--) {
+          let destinationIndex = listManager.getInputRange(newIndex + 1).startIndex;
+          for (let i = sourceNextIndex - 1; i >= sourceStartIndex; i--) {
             insertAtIndex(parentElement, destinationIndex--, parentElement.childNodes[i]! as HTMLElement | Text);
           }
         }
 
         listManager.removeFromList(currentIndex);
         listManager.addToList(newIndex, metadata);
-        listManager.getRange(Math.min(currentIndex, newIndex) - 1).updateChildren();
+        const minIndex = Math.min(currentIndex, newIndex);
+        listManager.getOutputRange(minIndex - 1).updateChildren();
       }
 
       if (action[0] === ACTIONS.remove) {
@@ -321,7 +324,7 @@ function renderList(
         if (metadata.unrender) metadata.unrender();
 
         listManager.removeFromList(index);
-        listManager.getRange(index - 1).updateChildren();
+        listManager.getOutputRange(index - 1).updateChildren();
       }
     }
 
@@ -340,6 +343,10 @@ function renderList(
     }
   }
 
+  const x = window as any
+  x.lists = x.lists || [];
+  x.lists.push(listManager);
+
   return [unrender, listManager.outputRange];
 }
 
@@ -356,7 +363,7 @@ function renderComponent(
   const values = permuteValues(Array.from(derivedMapping.values()), stateWatcher.extract());
 
   const newListener = new DeriveValueListener(values, derivedListener);
-  const [unrenderElement, nextChildIndex] = renderElement(processedElement, parentElement, stateWatcher, inputRange, newListener);
+  const [unrenderElement, outputRange] = renderElement(processedElement, parentElement, stateWatcher, inputRange, newListener);
 
   const unrender = () => {
     if (unrenderElement) unrenderElement();
@@ -367,5 +374,9 @@ function renderComponent(
     }
   }
 
-  return [unrender, nextChildIndex];
+  return [unrender, outputRange];
+}
+
+export function getIndexRangeList(indexRange: IndexRange): IndexRange[] {
+  return [indexRange, ...(indexRange.child ? getIndexRangeList(indexRange.child) : [])];
 }

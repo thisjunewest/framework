@@ -87,7 +87,7 @@ export function permuteValues(inputs: Value<any>[], values: Value<any>[] = []) {
   return values;
 }
 
-/** Inserts an element at the specified index in a parent element */
+/** Inserts an element at the specified index (before any existing item) in a parent element */
 export function insertAtIndex(parent: HTMLElement, index: number, element: HTMLElement | Text) {
   if (index >= parent.childNodes.length) {
     parent.appendChild(element);

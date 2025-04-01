@@ -10,7 +10,8 @@ import { PropertyValue, InputPropertyValue } from './Value';
  */
 type ListItemMetadata = {
   value: PropertyValue<any, any[], number> | InputPropertyValue<any, any[], number>;
-  range: IndexRange;
+  inputRange: IndexRange;
+  outputRange: IndexRange;
   unrender: Unrender | undefined;
 }
 
@@ -28,21 +29,27 @@ export default class ListIndexManager {
   /** Adds a new item to the list and IndexRange chain */
   addToList(index: number, metadata: ListItemMetadata) {
     this.list.splice(index, 0, metadata);
-    this.getRange(index - 1).setChild(metadata.range);
-    metadata.range.setChild(this.getRange(index + 1));
+    this.getOutputRange(index - 1).setChild(metadata.inputRange);
+    metadata.outputRange.setChild(this.getInputRange(index + 1));
   }
 
   /** Removes an item from the list and IndexRange chain */
   removeFromList(index: number) {
-    this.getRange(index - 1).setChild(this.getRange(index + 1));
+    this.getOutputRange(index - 1).setChild(this.getInputRange(index + 1));
     this.list.splice(index, 1);
   }
 
-  /** Gets the IndexRange for an index, the first index is `this.inputRange` and the last is `this.outputRange` */
-  getRange(index: number) {
-    if (index === -1) return this.inputRange;
+  /** Gets the input IndexRange for an index, the last index is `this.outputRange` */
+  getInputRange(index: number) {
     if (index === this.list.length) return this.outputRange;
-    if (index >= 0 && index < this.list.length) return this.list[index]!.range;
+    if (index >= 0 && index < this.list.length) return this.list[index]!.inputRange;
+    throw new Error(`Index ${index} out of range`);
+  }
+
+  /** Gets the output IndexRange for an index, the first index is `this.inputRange` */
+  getOutputRange(index: number) {
+    if (index === -1) return this.inputRange;
+    if (index >= 0 && index < this.list.length) return this.list[index]!.outputRange;
     throw new Error(`Index ${index} out of range`);
   }
 
