@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+  <head>
+      <title>Example</title>
+  </head>
+  <body>
+    <div id="list"></div>
+    <script type="module">
+      function createItem(i) {
+        const article = document.createElement('article');
+        article.class = 'article';
+        const heading = document.createElement(`h2`);
+        heading.appendChild(document.createTextNode(`Number ${i}`));
+        article.appendChild(heading);
+        const description = document.createElement(`p`);
+        description.appendChild(document.createTextNode(`Description for ${i}`));
+        article.appendChild(description);
+        return article;
+      }
+
+      const list = document.getElementById('list');
+
+      const ITEM_COUNT = 1000;
+
+      for (let i = 0; i < ITEM_COUNT; i++) {
+        list.appendChild(createItem(i));
+      }
+
+      const delay = async (time) => new Promise((resolve) => setTimeout(resolve, time));
+
+      (async () => {
+        await delay(1000);
+
+        // Test reorder by individual append
+        // for (let i = ITEM_COUNT / 10 - 1; i >= 0; i--) {
+        //   list.appendChild(list.children[i]);
+        // }
+
+        // 10000 100%: 1620ms
+        // 10000 50%: 1053ms
+        // 10000 10%: 207ms
+        // 1000 100%: 50ms
+        // 1000 50%: 26ms
+
+        await delay(400);
+
+        // Test reorder by replace all children
+        const children = Array.from(list.children);
+        list.replaceChildren.apply(list, children.reverse());
+        list.replaceChildren.apply(list, children.slice(500).concat(children.slice(0, 500).reverse()));
+        // list.replaceChildren.apply(list, children.slice(5000).concat(children.slice(0, 5000).reverse()));
+        // list.replaceChildren.apply(list, children.slice(1000).concat(children.slice(0, 1000).reverse()));
+
+        // 10000 100%: 444ms
+        // 10000 50%: 442ms
+        // 10000 10%: 419ms
+        // 1000 100%: 38ms
+        // 1000 50%: 40ms
+
+        await delay(400);
+
+        // // Test reorder by replace Fragment
+        // const fragment = new DocumentFragment();
+        // for (let i = ITEM_COUNT / 10 - 1; i >= 0; i--) {
+        //   fragment.appendChild(list.children[i]);
+        // }
+        // list.appendChild(fragment);
+
+        // 10000 100%: 1012ms
+        // 10000 50%: 638ms
+        // 10000 10%: 190ms
+        // 1000 100%: 42ms
+        // 1000 50%: 26ms
+
+      })();
+    </script>
+  </body>
+</html>
